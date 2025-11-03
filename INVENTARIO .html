@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Inventário de Equipamentos</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a33;
+      --text: #e9eefc;
+      --muted: #aab7e1;
+      --accent: #5b8cff;
+      --danger: #ff6b6b;
+      --ok: #35c28d;
+      --warn: #f9b64e;
+      --border: #26335f;
+      --chip: #1a2650;
+    }
+    :root[data-theme="light"]{
+      --bg: #f6f8ff;
+      --panel: #ffffff;
+      --text: #0b1020;
+      --muted: #4b5a86;
+      --accent: #3459e6;
+      --danger: #cc2f2f;
+      --ok: #158a60;
+      --warn: #b27712;
+      --border: #dbe3ff;
+      --chip: #eef3ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: var(--bg); color: var(--text);
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 18px 20px; border-bottom: 1px solid var(--border); background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0));
+      position: sticky; top: 0; z-index: 10; backdrop-filter: blur(6px);
+    }
+    header h1 { font-size: 20px; margin: 0; letter-spacing: 0.2px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      border: 1px solid var(--border); background: var(--chip); color: var(--text);
+      padding: 8px 12px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 14px;
+    }
+    .btn:hover { filter: brightness(1.05); }
+    .btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+    .btn.danger { background: var(--danger); color: #fff; border-color: transparent; }
+    .btn.ghost { background: transparent; }
+
+    .wrap { padding: 18px; max-width: 1200px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 16px; }
+    @media (max-width: 980px){ .grid { grid-template-columns: 1fr; } }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 6px 16px rgba(0,0,0,0.12); }
+    .card h2 { font-size: 16px; margin: 0 0 12px; color: var(--text); }
+    .card .content { padding: 16px; }
+
+    .field { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field > label { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    input, select, textarea {
+      width: 100%; background: transparent; border: 1px solid var(--border); color: var(--text);
+      padding: 10px 12px; border-radius: 10px; outline: none; font-size: 14px;
+    }
+    textarea { min-height: 86px; resize: vertical; }
+    .row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { background: var(--chip); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 999px; font-size: 12px; }
+
+    .table-wrap { overflow: auto; border-top: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; }
+    thead th { position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--border); text-align: left; font-size: 12px; color: var(--muted); padding: 10px; white-space: nowrap; }
+    tbody td { border-bottom: 1px solid var(--border); padding: 10px; font-size: 14px; vertical-align: top; }
+    tbody tr:hover { background: rgba(255,255,255,0.03); }
+    .status { font-weight: 700; }
+    .status.ok { color: var(--ok); }
+    .status.warn { color: var(--warn); }
+    .status.bad { color: var(--danger); }
+
+    .filters { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 8px; }
+    @media (max-width: 720px){ .filters { grid-template-columns: 1fr 1fr; } }
+
+    .muted { color: var(--muted); font-size: 12px; }
+    .right { text-align: right; }
+
+    .footer-note { padding: 14px 16px; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--border); }
+
+    @media print {
+      header, .no-print { display: none !important; }
+      body { background: #fff; color: #000; }
+      .card { box-shadow: none; border-color: #999; }
+      :root { --panel: #fff; --border: #999; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📦 Inventário de Equipamentos</h1>
+    <div class="toolbar">
+      <button class="btn" id="toggleTheme" title="Alternar tema">🌗 Tema</button>
+      <button class="btn" id="btnBackup" title="Baixar backup JSON">⬇️ Backup</button>
+      <label class="btn" for="fileRestore" title="Restaurar de JSON">⬆️ Restaurar</label>
+      <input id="fileRestore" type="file" accept="application/json" hidden />
+      <button class="btn" id="btnExportCSV" title="Exportar CSV">📤 CSV</button>
+      <button class="btn" id="btnImportCSV" title="Importar CSV">📥 Importar CSV</button>
+      <button class="btn" id="btnPrint" title="Imprimir/Salvar em PDF">🖨️ PDF</button>
+      <button class="btn primary" id="btnNew">+ Novo</button>
+      <button class="btn danger" id="btnClear" title="Limpar tudo">🗑️ Limpar</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="grid">
+      <!-- Formulário -->
+      <section class="card" id="formCard">
+        <div class="content">
+          <h2 id="formTitle">Adicionar item</h2>
+          <form id="assetForm">
+            <input type="hidden" id="assetId" />
+
+            <div class="row">
+              <div class="field">
+                <label>Categoria *</label>
+                <select id="category" required>
+                  <option value="">Selecione...</option>
+                  <option>Notebook</option>
+                  <option>Desktop</option>
+                  <option>Monitor</option>
+                  <option>Impressora</option>
+                  <option>Headset</option>
+                  <option>Periférico</option>
+                  <option>Rede</option>
+                  <option>Software</option>
+                  <option>Outro</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Status *</label>
+                <select id="status" required>
+                  <option value="">Selecione...</option>
+                  <option value="operando">Operando</option>
+                  <option value="reserva">Reserva</option>
+                  <option value="manutencao">Manutenção</option>
+                  <option value="baixa">Baixa</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label>Marca / Modelo *</label>
+                <input id="model" required placeholder="Ex.: Dell Latitude 5420" />
+              </div>
+              <div class="field">
+                <label>Nº de Série / Patrimônio</label>
+                <input id="serial" placeholder="Ex.: S/N ABC123..." />
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label>Responsável</label>
+                <input id="owner" placeholder="Nome do colaborador" />
+              </div>
+              <div class="field">
+                <label>Localização</label>
+                <input id="location" placeholder="Ex.: Sala TI / Filial 2" />
+              </div>
+            </div>
+
+            <div class="row3">
+              <div class="field">
+                <label>Data de Compra</label>
+                <input id="purchaseDate" type="date" />
+              </div>
+              <div class="field">
+                <label>Garantia (meses)</label>
+                <input id="warranty" type="number" min="0" placeholder="12" />
+              </div>
+              <div class="field">
+                <label>Valor (R$)</label>
+                <input id="price" type="number" step="0.01" min="0" placeholder="0,00" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Tags (separe por vírgula)</label>
+              <input id="tags" placeholder="ex.: financeiro, gamer, remoto" />
+            </div>
+
+            <div class="field">
+              <label>Observações</label>
+              <textarea id="notes" placeholder="Informações adicionais, estado, acessório, etc."></textarea>
+            </div>
+
+            <div class="toolbar no-print" style="margin-top: 12px; gap: 10px;">
+              <button type="submit" class="btn primary" id="btnSave">Salvar</button>
+              <button type="button" class="btn" id="btnCancel">Cancelar</button>
+            </div>
+          </form>
+        </div>
+        <div class="footer-note">Dica: os dados ficam salvos no seu navegador (localStorage). Use <b>Backup</b> para guardar o arquivo e <b>Restaurar</b> para trazer os dados em outro PC.</div>
+      </section>
+
+      <!-- Lista / Filtros -->
+      <section class="card">
+        <div class="content">
+          <h2>Inventário</h2>
+          <div class="filters no-print" style="margin-bottom: 10px;">
+            <input id="search" placeholder="Pesquisar (modelo, série, responsável, local...)" />
+            <select id="fCategory">
+              <option value="">Todas as categorias</option>
+            </select>
+            <select id="fStatus">
+              <option value="">Todos os status</option>
+              <option value="operando">Operando</option>
+              <option value="reserva">Reserva</option>
+              <option value="manutencao">Manutenção</option>
+              <option value="baixa">Baixa</option>
+            </select>
+            <select id="fLocation">
+              <option value="">Todos os locais</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table id="table">
+              <thead>
+                <tr>
+                  <th data-sort="id">ID</th>
+                  <th data-sort="category">Categoria</th>
+                  <th data-sort="model">Modelo</th>
+                  <th data-sort="serial">Série/Patrimônio</th>
+                  <th data-sort="owner">Responsável</th>
+                  <th data-sort="location">Local</th>
+                  <th data-sort="status">Status</th>
+                  <th data-sort="purchaseDate">Compra</th>
+                  <th data-sort="warranty">Garantia</th>
+                  <th data-sort="price" class="right">Valor</th>
+                  <th>Tags</th>
+                  <th class="no-print">Ações</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Utilidades ----------
+    const $ = (sel) => document.querySelector(sel);
+    const el = (tag, attrs={}) => Object.assign(document.createElement(tag), attrs);
+    const currency = (v) => {
+      if (v === undefined || v === null || v === "") return "";
+      try { return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); } catch { return v; }
+    }
+
+    const STORAGE_KEY = 'inventory.v1';
+    const THEME_KEY = 'inventory.theme';
+
+    const sample = [
+      { id: crypto.randomUUID(), category:'Notebook', status:'operando', model:'Dell Latitude 5420', serial:'DL5420-001', owner:'Renan', location:'TI', purchaseDate:'2023-05-10', warranty:24, price:5200.00, tags:['windows','remoto'], notes:'Bateria ok.' },
+      { id: crypto.randomUUID(), category:'Monitor', status:'reserva', model:'LG 24MK430', serial:'LG24-3342', owner:'', location:'Almoxarifado', purchaseDate:'2022-09-02', warranty:12, price:699.90, tags:['1080p'], notes:'' },
+      { id: crypto.randomUUID(), category:'Rede', status:'manutencao', model:'Switch TP-Link TL-SG1016', serial:'TPL-1016-77', owner:'', location:'Rack Sala A', purchaseDate:'2021-02-11', warranty:0, price:799.00, tags:['switch','gigabit'], notes:'Porta 7 intermitente.' }
+    ];
+
+    let state = {
+      items: [],
+      sort: { key: 'purchaseDate', dir: 'desc' },
+      filters: { q:'', category:'', status:'', location:'' },
+      editingId: null,
+    };
+
+    function load(){
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        state.items = raw ? JSON.parse(raw) : sample;
+      } catch { state.items = sample; }
+      applyFilters();
+      hydrateFilterOptions();
+      applyTheme(loadTheme());
+    }
+
+    function save(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+      render();
+      hydrateFilterOptions();
+    }
+
+    function loadTheme(){
+      return localStorage.getItem(THEME_KEY) || 'dark';
+    }
+    function applyTheme(theme){
+      document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+      localStorage.setItem(THEME_KEY, theme);
+    }
+
+    function setForm(data){
+      $('#assetId').value = data?.id || '';
+      $('#category').value = data?.category || '';
+      $('#status').value = data?.status || '';
+      $('#model').value = data?.model || '';
+      $('#serial').value = data?.serial || '';
+      $('#owner').value = data?.owner || '';
+      $('#location').value = data?.location || '';
+      $('#purchaseDate').value = data?.purchaseDate || '';
+      $('#warranty').value = data?.warranty ?? '';
+      $('#price').value = data?.price ?? '';
+      $('#tags').value = (data?.tags||[]).join(', ');
+      $('#notes').value = data?.notes || '';
+      $('#formTitle').textContent = data ? 'Editar item' : 'Adicionar item';
+    }
+
+    function getForm(){
+      return {
+        id: $('#assetId').value || crypto.randomUUID(),
+        category: $('#category').value.trim(),
+        status: $('#status').value.trim(),
+        model: $('#model').value.trim(),
+        serial: $('#serial').value.trim(),
+        owner: $('#owner').value.trim(),
+        location: $('#location').value.trim(),
+        purchaseDate: $('#purchaseDate').value || '',
+        warranty: $('#warranty').value ? Number($('#warranty').value) : '',
+        price: $('#price').value ? Number($('#price').value) : '',
+        tags: $('#tags').value.split(',').map(t=>t.trim()).filter(Boolean),
+        notes: $('#notes').value.trim(),
+      }
+    }
+
+    function resetForm(){ setForm(null); }
+
+    function validate(item){
+      if(!item.category) return 'Selecione uma categoria';
+      if(!item.status) return 'Selecione um status';
+      if(!item.model) return 'Informe Marca/Modelo';
+      return null;
+    }
+
+    function upsert(item){
+      const idx = state.items.findIndex(x=>x.id===item.id);
+      if(idx>=0) state.items[idx]=item; else state.items.unshift(item);
+      save();
+      resetForm();
+    }
+
+    function remove(id){
+      if(!confirm('Tem certeza que deseja excluir este item?')) return;
+      state.items = state.items.filter(x=>x.id!==id);
+      save();
+    }
+
+    function applyFilters(){ render(); }
+
+    function render(){
+      // ordenação
+      const items = [...state.items].sort((a,b)=>{
+        const k = state.sort.key; const dir = state.sort.dir==='asc'?1:-1;
+        const va = (a[k]??'').toString().toLowerCase();
+        const vb = (b[k]??'').toString().toLowerCase();
+        if(k==='price' || k==='warranty'){ return (Number(a[k]||0)-Number(b[k]||0))*dir; }
+        return va<vb ? -1*dir : va>vb ? 1*dir : 0;
+      }).filter(fmatch);
+
+      const tbody = $('#table tbody');
+      tbody.innerHTML = '';
+      for(const it of items){
+        const tr = el('tr');
+        tr.append(
+          td(shortId(it.id)),
+          td(it.category||''),
+          td(it.model||''),
+          td(it.serial||''),
+          td(it.owner||''),
+          td(it.location||''),
+          td(statusBadge(it.status)),
+          td(it.purchaseDate||''),
+          td(it.warranty||''),
+          td(currency(it.price||''), 'right'),
+          td(chips(it.tags||[])),
+          tdx(actions(it))
+        );
+        tbody.append(tr);
+      }
+    }
+
+    function fmatch(it){
+      const {q,category,status,location} = state.filters;
+      const text = [it.model,it.serial,it.owner,it.location,(it.tags||[]).join(' '),(it.notes||'')].join(' ').toLowerCase();
+      if(q && !text.includes(q.toLowerCase())) return false;
+      if(category && it.category!==category) return false;
+      if(status && it.status!==status) return false;
+      if(location && it.location!==location) return false;
+      return true;
+    }
+
+    function hydrateFilterOptions(){
+      const cats = uniq(state.items.map(x=>x.category).filter(Boolean));
+      const locs = uniq(state.items.map(x=>x.location).filter(Boolean));
+      fillSelect($('#fCategory'), cats, 'Todas as categorias');
+      fillSelect($('#fLocation'), locs, 'Todos os locais');
+    }
+
+    function fillSelect(sel, values, first){
+      const current = sel.value;
+      sel.innerHTML = '';
+      const opt0 = el('option', { value:'', textContent:first });
+      sel.append(opt0);
+      for(const v of values){ sel.append(el('option', { textContent:v, value:v })); }
+      sel.value = current;
+    }
+
+    const uniq = (arr)=>[...new Set(arr)];
+    const shortId = (id)=>id.split('-')[0];
+
+    function td(content, extraClass=''){
+      const td = el('td'); if(extraClass) td.classList.add(extraClass);
+      if(typeof content === 'string'){ td.textContent = content; }
+      else if(content instanceof Node){ td.append(content); }
+      else { td.textContent = content??''; }
+      return td;
+    }
+    function tdx(node){ const tdn = el('td'); tdn.classList.add('no-print'); tdn.append(node); return tdn; }
+    function chips(tags){
+      const div = el('div', { className:'chips' });
+      for(const t of tags){ div.append(el('span', { className:'chip', textContent:t })); }
+      return div;
+    }
+    function statusBadge(st){
+      const span = el('span', { className:'status', textContent: displayStatus(st) });
+      if(st==='operando') span.classList.add('ok');
+      else if(st==='manutencao') span.classList.add('warn');
+      else if(st==='baixa') span.classList.add('bad');
+      return span;
+    }
+    const displayStatus = (s)=>({operando:'Operando', reserva:'Reserva', manutencao:'Manutenção', baixa:'Baixa'}[s]||s||'');
+
+    function actions(it){
+      const box = el('div', { className:'toolbar' });
+      const b1 = el('button', { className:'btn', textContent:'Editar', title:'Editar' });
+      b1.onclick = ()=>{ setForm(it); window.scrollTo({ top:0, behavior:'smooth' }); };
+      const b2 = el('button', { className:'btn danger', textContent:'Excluir', title:'Excluir' });
+      b2.onclick = ()=> remove(it.id);
+      box.append(b1,b2);
+      return box;
+    }
+
+    // ---------- Eventos ----------
+    $('#assetForm').addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const item = getForm();
+      const err = validate(item);
+      if(err){ alert(err); return; }
+      upsert(item);
+    });
+    $('#btnCancel').onclick = ()=> resetForm();
+    $('#btnNew').onclick = ()=> { resetForm(); $('#model').focus(); };
+
+    $('#search').addEventListener('input', (e)=>{ state.filters.q = e.target.value; applyFilters(); });
+    $('#fCategory').addEventListener('change', (e)=>{ state.filters.category = e.target.value; applyFilters(); });
+    $('#fStatus').addEventListener('change', (e)=>{ state.filters.status = e.target.value; applyFilters(); });
+    $('#fLocation').addEventListener('change', (e)=>{ state.filters.location = e.target.value; applyFilters(); });
+
+    // Ordenação por cabeçalho
+    document.querySelectorAll('thead th[data-sort]').forEach(th=>{
+      th.style.cursor = 'pointer';
+      th.title = 'Clique para ordenar';
+      th.addEventListener('click', () => {
+        const key = th.getAttribute('data-sort');
+        if(state.sort.key === key){ state.sort.dir = state.sort.dir==='asc'?'desc':'asc'; }
+        else { state.sort.key = key; state.sort.dir = 'asc'; }
+        render();
+      });
+    });
+
+    // Tema
+    $('#toggleTheme').onclick = ()=>{
+      const cur = loadTheme();
+      applyTheme(cur==='light'?'dark':'light');
+    }
+
+    // Backup JSON
+    $('#btnBackup').onclick = ()=>{
+      const blob = new Blob([JSON.stringify(state.items, null, 2)], {type:'application/json'});
+      const a = el('a', { href: URL.createObjectURL(blob), download: `inventario-backup-${new Date().toISOString().slice(0,10)}.json` });
+      document.body.append(a); a.click(); a.remove();
+    }
+
+    // Restaurar JSON
+    $('#fileRestore').addEventListener('change', async (e)=>{
+      const file = e.target.files?.[0]; if(!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if(!Array.isArray(data)) throw new Error('Formato inválido');
+        if(!confirm('Isso substituirá os itens atuais. Continuar?')) return;
+        state.items = data; save(); resetForm();
+        alert('Dados restaurados!');
+      } catch(err){ alert('Falha ao restaurar: '+err.message); }
+      e.target.value = '';
+    });
+
+    // Exportar CSV
+    $('#btnExportCSV').onclick = ()=>{
+      const headers = ['id','categoria','status','modelo','serie','responsavel','local','compra','garantia','valor','tags','observacoes'];
+      const rows = state.items.map(it=>[
+        it.id,
+        it.category||'', it.status||'', it.model||'', it.serial||'', it.owner||'', it.location||'', it.purchaseDate||'', it.warranty??'', it.price??'', (it.tags||[]).join('|'), (it.notes||'').replace(/\n/g,' ')
+      ]);
+      const csv = [headers.join(';'), ...rows.map(r=>r.map(v=>String(v).replaceAll(';',',')).join(';'))].join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const a = el('a', { href: URL.createObjectURL(blob), download: `inventario-${new Date().toISOString().slice(0,10)}.csv` });
+      document.body.append(a); a.click(); a.remove();
+    }
+
+    // Importar CSV (simples)
+    $('#btnImportCSV').onclick = async ()=>{
+      const input = el('input', { type:'file', accept: '.csv,text/csv' });
+      input.onchange = async () => {
+        const file = input.files?.[0]; if(!file) return;
+        const text = await file.text();
+        const lines = text.split(/\r?\n/).filter(Boolean);
+        if(lines.length<2) return alert('CSV vazio.');
+        const header = lines.shift().split(';').map(h=>h.trim().toLowerCase());
+        const idx = (name)=> header.indexOf(name);
+        const items=[];
+        for(const line of lines){
+          const cols = line.split(';');
+          items.push({
+            id: cols[idx('id')] || crypto.randomUUID(),
+            category: cols[idx('categoria')]||'',
+            status: cols[idx('status')]||'',
+            model: cols[idx('modelo')]||'',
+            serial: cols[idx('serie')]||'',
+            owner: cols[idx('responsavel')]||'',
+            location: cols[idx('local')]||'',
+            purchaseDate: cols[idx('compra')]||'',
+            warranty: Number(cols[idx('garantia')]||'')||'',
+            price: Number(cols[idx('valor')]||'')||'',
+            tags: (cols[idx('tags')]||'').split('|').map(t=>t.trim()).filter(Boolean),
+            notes: cols[idx('observacoes')]||'',
+          });
+        }
+        if(!confirm('Importar itens do CSV e somar aos atuais?')) return;
+        state.items = [...items, ...state.items];
+        save();
+      }
+      input.click();
+    }
+
+    // Imprimir / PDF
+    $('#btnPrint').onclick = ()=> window.print();
+
+    // Limpar tudo
+    $('#btnClear').onclick = ()=>{
+      if(!confirm('Apagar TODO o inventário? Esta ação não pode ser desfeita.')) return;
+      state.items = []; save(); resetForm();
+    }
+
+    // Inicializar
+    window.addEventListener('DOMContentLoaded', load);
+  </script>
+</body>
+</html>
